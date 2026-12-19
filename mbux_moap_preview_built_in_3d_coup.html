@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GLE 63 AMG Coupé — MBUX MOAP</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --accent: #E11D2E;
+      --accent-soft: rgba(225, 29, 46, 0.22);
+      --accent-glow: rgba(225, 29, 46, 0.55);
+      --glass-bg: #050608;
+      --card-bg: rgba(18, 21, 29, 0.74);
+      --card-border: rgba(255, 255, 255, 0.12);
+      --text-primary: #f8fafc;
+      --text-muted: rgba(226, 232, 240, 0.65);
+      --screen-dim: 0;
+      --wallpaper: radial-gradient(circle at 20% 25%, rgba(225, 29, 46, 0.2), transparent 48%), linear-gradient(135deg, #07080c, #0d1017 50%, #06070a);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--glass-bg);
+      color: var(--text-primary);
+      overflow: hidden;
+    }
+
+    .screen {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      background: var(--glass-bg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .screen::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(115deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.012) 28%, transparent 29%, transparent 100%);
+      z-index: 90;
+    }
+
+    .dim-overlay {
+      position: absolute;
+      inset: 0;
+      background: #000;
+      opacity: var(--screen-dim);
+      pointer-events: none;
+      z-index: 85;
+      transition: opacity 0.1s linear;
+    }
+
+    .wallpaper-layer {
+      position: absolute;
+      inset: 0;
+      background: var(--wallpaper);
+      background-size: cover;
+      background-position: center;
+      transition: background 0.5s ease;
+      z-index: 0;
+    }
+
+    /* ============================================================
+       TAP-TO-WAKE / AMG BOOT SCREEN
+       ============================================================ */
+    .sleep-screen {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 45%, #0e1016 0%, #030406 75%);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: opacity 0.55s ease, visibility 0.55s ease;
+    }
+    .sleep-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .sleep-hint {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      color: rgba(255, 255, 255, 0.38);
+      font-size: 13px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      animation: breathe 2.8s ease-in-out infinite;
+    }
+    .sleep-ring {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    @keyframes breathe {
+      0%, 100% { opacity: 0.45; transform: scale(0.98); }
+      50% { opacity: 0.95; transform: scale(1.02); }
+    }
+
+    .boot-screen {
+      position: absolute;
+      inset: 0;
+      background: #020305;
+      z-index: 75;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+    .boot-screen.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .boot-sweep {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -40%;
+      width: 40%;
+      background: linear-gradient(90deg, transparent, var(--accent-soft), rgba(255,255,255,0.22), transparent);
+      transform: skewX(-20deg);
+    }
+    .boot-screen.active .boot-sweep {
+      animation: amgSweep 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes amgSweep {
+      0% { left: -45%; }
+      100% { left: 120%; }
+    }
+    .boot-logo {
+      text-align: center;
+      opacity: 0;
+      transform: scale(0.92);
+    }
+    .boot-screen.active .boot-logo {
+      animation: logoReveal 1.6s ease forwards;
+    }
+    @keyframes logoReveal {
+      0% { opacity: 0; transform: scale(0.92); }
+      35% { opacity: 1; transform: scale(1); }
+      85% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.04); }
+    }
+    .amg-wordmark {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: 0.36em;
+      color: #fff;
+      text-shadow: 0 0 26px var(--accent-glow);
+      margin-top: 8px;
+    }
+    .amg-sub {
+      font-size: 11px;
+      letter-spacing: 0.42em;
+      color: var(--accent);
+      margin-top: 6px;
+      font-weight: 600;
+    }
+
+    /* ============================================================
+       TOP STATUS BAR
+       ============================================================ */
+    .status-bar {
+      position: relative;
+      z-index: 20;
+      height: 36px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.9);
+      background: linear-gradient(180deg, rgba(0, 0, 0, 0.65), transparent);
+      flex-shrink: 0;
+    }
+    .status-left, .status-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .bt-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+    .bt-dot.on {
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+    }
+    .accent-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+    .signal-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 11px;
+    }
+    .signal-bars span {
+      width: 2.5px;
+      background: #fff;
+      border-radius: 1px;
+    }
+
+    /* ============================================================
+       MAIN VIEWPORT & SWIPEABLE HOME PAGER
+       ============================================================ */
+    .viewport {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .home-wrapper {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 6px 24px 8px;
+      min-height: 0;
+    }
+    .home-wrapper.hidden { display: none; }
+
+    .pager-viewport {
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+      cursor: grab;
+      display: flex;
+      align-items: center;
+      min-height: 0;
+    }
+    .pager-viewport:active { cursor: grabbing; }
+    .pager-track {
+      display: flex;
+      width: 200%;
+      height: 100%;
+      flex-shrink: 0;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .pager-page {
+      flex: 0 0 50%;
+      width: 50%;
+      max-width: 50%;
+      height: 100%;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 14px 20px;
+      overflow: hidden;
+    }
+    .pager-page.page-1 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      padding: 8px 86px;
+    }
+    .pager-page.page-2 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      padding: 8px 34px;
+    }
+
+    .app-tile {
+      width: 100%;
+      max-width: 152px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 6px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      cursor: pointer;
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+    .app-tile:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.18);
+      transform: translateY(-2px);
+    }
+    .app-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255,255,255,0.22) inset;
+    }
+    .app-icon svg { width: 26px; height: 26px; }
+    .app-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.92);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .pager-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+    .pager-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+    .pager-dot.active {
+      width: 22px;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent-glow);
+    }
+    .swipe-tip {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.35);
+      margin-left: 8px;
+      letter-spacing: 0.06em;
+    }
+
+    /* ============================================================
+       APP VIEWS
+       ============================================================ */
+    .app-view {
+      position: relative;
+      flex: 1;
+      display: none;
+      padding: 8px 20px 10px;
+      overflow: hidden;
+      min-height: 0;
+    }
+    .app-view.active {
+      display: flex;
+      flex-direction: column;
+    }
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+    .app-title {
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: #fff;
+      border: 1px solid var(--accent);
+      letter-spacing: 0.05em;
+    }
+    .glass-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    /* Music */
+    #app-music { padding: 0; position: relative; }
+    .music-backdrop {
+      position: absolute;
+      inset: 0;
+      filter: blur(38px) saturate(1.4);
+      opacity: 0.45;
+      transform: scale(1.2);
+      pointer-events: none;
+    }
+    .music-content {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 28px;
+      align-items: center;
+      padding: 14px 36px;
+    }
+    .album-art {
+      width: 205px;
+      height: 205px;
+      border-radius: 18px;
+      box-shadow: 0 22px 44px rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .music-info h2 { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+    .music-info p { font-size: 14px; color: rgba(255, 255, 255, 0.72); margin-bottom: 18px; }
+    .scrubber {
+      width: 100%;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      cursor: pointer;
+    }
+    .scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      cursor: pointer;
+    }
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.6);
+      margin-top: 6px;
+      margin-bottom: 14px;
+    }
+    .music-controls { display: flex; align-items: center; gap: 16px; }
+    .ctrl-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.06);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .ctrl-btn.active-toggle { color: var(--accent); border-color: var(--accent); }
+    .ctrl-btn.play-main {
+      width: 56px;
+      height: 56px;
+      background: #fff;
+      color: #050608;
+      border: none;
+    }
+
+    /* 3D My GLE 63 */
+    .gle-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.48fr 1fr;
+      gap: 12px;
+      min-height: 0;
+    }
+    .gle-stage {
+      position: relative;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 60%, rgba(255,255,255,0.06), rgba(4,5,8,0.96) 72%);
+      cursor: grab;
+    }
+    .gle-stage:active { cursor: grabbing; }
+    #gle-3d-container { width: 100%; height: 100%; }
+    #gle-3d-container canvas { display: block; width: 100% !important; height: 100% !important; }
+    .gle-stage-hud {
+      position: absolute;
+      bottom: 8px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      font-size: 11px;
+      color: rgba(255,255,255,0.75);
+    }
+    .gle-hud-btn {
+      pointer-events: auto;
+      padding: 3px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(10, 14, 22, 0.82);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .gle-hud-btn:hover {
+      border-color: var(--accent);
+    }
+    .gle-controls {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      justify-content: space-between;
+    }
+    .paint-row { display: flex; gap: 8px; margin-top: 6px; }
+    .paint-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.22);
+      cursor: pointer;
+    }
+    .paint-swatch.active { border-color: var(--accent); transform: scale(1.12); }
+    .toggle-grid, .telemetry-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .veh-btn {
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background: rgba(255,255,255,0.05);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .veh-btn.on { background: var(--accent-soft); border-color: var(--accent); }
+    .tel-box {
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: rgba(0,0,0,0.34);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .tel-val { font-size: 15px; font-weight: 700; }
+    .tel-lbl { font-size: 9px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Tetris */
+    #app-tetris { padding: 6px 20px 8px; }
+    .tetris-layout {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      min-height: 0;
+    }
+    .tetris-board-wrap {
+      padding: 4px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.16);
+    }
+    #tetris-canvas { display: block; border-radius: 6px; background: #05070b; }
+    .tetris-side {
+      padding: 10px 14px;
+      width: 245px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tetris-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .tetris-stat-box {
+      padding: 5px 6px;
+      border-radius: 8px;
+      background: rgba(0,0,0,0.35);
+      border: 1px solid rgba(255,255,255,0.08);
+      text-align: center;
+    }
+    .tetris-stat-val { font-size: 14px; font-weight: 700; }
+    .tetris-stat-lbl { font-size: 9px; color: var(--text-muted); text-transform: uppercase; }
+    .tetris-next-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 10px;
+      border-radius: 10px;
+      background: rgba(0,0,0,0.32);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    #tetris-next-canvas { display: block; background: #05070b; border-radius: 6px; }
+    .tetris-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+
+    /* Map / Radio / Media / Photos / Settings */
+    .map-grid { flex: 1; display: grid; grid-template-columns: 1fr 240px; gap: 12px; min-height: 0; }
+    .map-canvas { position: relative; border-radius: 16px; overflow: hidden; border: 1px solid var(--card-border); }
+    .nav-banner {
+      position: absolute; top: 12px; left: 12px;
+      background: rgba(10, 14, 22, 0.9); border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 12px; padding: 10px 14px; display: flex; align-items: center; gap: 10px;
+    }
+    .map-side { padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }
+    .radio-layout { flex: 1; display: grid; grid-template-columns: 280px 1fr; gap: 14px; min-height: 0; }
+    .radio-now { padding: 18px; display: flex; flex-direction: column; justify-content: space-between; }
+    .eq-bars { display: flex; align-items: flex-end; gap: 5px; height: 52px; margin: 12px 0; }
+    .eq-bar { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; height: 20%; }
+    .station-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; align-content: start; }
+    .station-btn {
+      padding: 14px; border-radius: 14px; background: var(--card-bg);
+      border: 1px solid var(--card-border); color: #fff; text-align: left; cursor: pointer;
+    }
+    .station-btn.active { border-color: var(--accent); background: var(--accent-soft); }
+    .station-freq { font-size: 18px; font-weight: 700; }
+    .station-name { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .media-grid { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; align-content: start; }
+    .media-card { padding: 12px; border-radius: 14px; background: var(--card-bg); border: 1px solid var(--card-border); cursor: pointer; }
+    .media-thumb { height: 82px; border-radius: 10px; margin-bottom: 8px; display: flex; align-items: flex-end; padding: 8px; font-size: 11px; font-weight: 700; }
+    .search-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+    .search-input {
+      flex: 1; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--card-border);
+      background: rgba(0,0,0,0.45); color: #fff; font-size: 13px; outline: none;
+    }
+    .primary-btn { padding: 9px 16px; border-radius: 12px; border: none; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; flex: 1; }
+    .photo-card { border-radius: 14px; border: 2px solid transparent; cursor: pointer; display: flex; align-items: flex-end; padding: 10px; font-size: 12px; font-weight: 600; }
+    .photo-card.active { border-color: var(--accent); }
+    .settings-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .settings-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+    .accent-swatches { display: flex; gap: 10px; }
+    .swatch { width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 2px solid rgba(255,255,255,0.2); }
+    .swatch.active { border-color: #fff; transform: scale(1.12); }
+
+    /* Control Center */
+    .control-center {
+      position: absolute; top: 42px; right: 16px; width: 310px; padding: 16px; border-radius: 18px;
+      background: rgba(14, 16, 22, 0.92); border: 1px solid rgba(255,255,255,0.14);
+      backdrop-filter: blur(22px); z-index: 60; transform: translateY(-12px) scale(0.97);
+      opacity: 0; pointer-events: none; transition: all 0.22s ease; display: flex; flex-direction: column; gap: 12px;
+    }
+    .control-center.open { transform: translateY(0) scale(1); opacity: 1; pointer-events: auto; }
+    .cc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
+    .cc-slider { flex: 1; -webkit-appearance: none; appearance: none; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.18); }
+    .cc-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; cursor: pointer; }
+
+    /* Persistent Bottom Dock */
+    .bottom-dock {
+      position: relative; z-index: 30; height: 50px; padding: 0 22px;
+      background: linear-gradient(0deg, rgba(4, 5, 8, 0.96), rgba(8, 10, 14, 0.85));
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    .climate-group { display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 600; }
+    .temp-btn { background: none; border: none; color: var(--text-muted); font-size: 15px; cursor: pointer; padding: 2px 6px; }
+    .home-pill-btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 7px 26px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; cursor: pointer;
+    }
+    .cc-toggle-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #fff; font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .dock-vol-wrap {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 11px; color: var(--text-muted);
+    }
+    .dock-vol-slider {
+      width: 74px; -webkit-appearance: none; appearance: none; height: 4px;
+      border-radius: 999px; background: rgba(255, 255, 255, 0.22); cursor: pointer;
+    }
+    .dock-vol-slider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; cursor: pointer;
+    }
+    .toast {
+      position: absolute; bottom: 62px; left: 50%; transform: translateX(-50%) translateY(10px);
+      background: rgba(15, 18, 25, 0.94); border: 1px solid var(--accent); color: #fff;
+      font-size: 12px; padding: 7px 16px; border-radius: 999px; opacity: 0; pointer-events: none;
+      transition: all 0.25s ease; z-index: 95;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="screen" id="screen">
+    <div class="wallpaper-layer"></div>
+
+    <div class="sleep-screen" id="sleepScreen">
+      <div class="sleep-hint">
+        <div class="sleep-ring">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 4"/><path d="M12 12l-6 4"/>
+          </svg>
+        </div>
+        <span>Tap screen to wake</span>
+      </div>
+    </div>
+
+    <div class="boot-screen" id="bootScreen">
+      <div class="boot-sweep"></div>
+      <div class="boot-logo">
+        <svg width="56" height="56" viewBox="0 0 100 100" fill="none">
+          <circle cx="50" cy="50" r="44" stroke="#fff" stroke-width="3.5"/>
+          <path d="M50 6 L50 50 M50 50 L12 72 M50 50 L88 72" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>
+        <div class="amg-wordmark">AMG</div>
+        <div class="amg-sub">GLE 63 COUPE</div>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <div class="status-left">
+        <span id="liveClock" style="font-weight:700;letter-spacing:0.04em;">12:00 AM</span>
+        <span style="color:var(--text-muted);">68°F</span>
+        <div class="accent-dot"></div>
+      </div>
+      <div class="status-right">
+        <button class="status-pill" id="statusBtPill" onclick="toggleBluetooth()">
+          <span class="bt-dot on" id="statusBtDot"></span>
+          <span id="statusBtLabel">BT: iPhone Duo</span>
+        </button>
+        <div class="signal-bars">
+          <span style="height:4px;"></span><span style="height:6px;"></span><span style="height:9px;"></span><span style="height:11px;"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="viewport">
+      <div class="home-wrapper" id="homeView">
+        <div class="pager-viewport" id="pagerViewport">
+          <div class="pager-track" id="pagerTrack">
+            <div class="pager-page page-1" id="page1"></div>
+            <div class="pager-page page-2" id="page2"></div>
+          </div>
+        </div>
+        <div class="pager-dots">
+          <div class="pager-dot active" data-page="0" onclick="setPage(0)"></div>
+          <div class="pager-dot" data-page="1" onclick="setPage(1)"></div>
+          <span class="swipe-tip">DRAG LEFT / RIGHT</span>
+        </div>
+      </div>
+
+      <div class="app-view" id="app-music">
+        <div class="music-backdrop" id="musicBackdrop"></div>
+        <div class="music-content">
+          <div class="album-art" id="albumArt"><span class="badge" id="musicBadge">AMG DRIVE</span></div>
+          <div class="music-info">
+            <h2 id="musicTitle">Midnight Autobahn</h2>
+            <p id="musicArtist">Nocturne Drive · GLE Sessions</p>
+            <input type="range" min="0" max="240" value="0" class="scrubber" id="musicScrubber">
+            <div class="time-row">
+              <span id="timeElapsed">0:00</span>
+              <span id="timeTotal">4:00</span>
+            </div>
+            <div class="music-controls">
+              <button class="ctrl-btn" id="btnShuffle">⇄</button>
+              <button class="ctrl-btn" id="btnPrev">⏮</button>
+              <button class="ctrl-btn play-main" id="btnPlayPause">
+                <svg id="playIcon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              </button>
+              <button class="ctrl-btn" id="btnNext">⏭</button>
+              <button class="ctrl-btn" id="btnRepeat">↻</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="app-view" id="app-gle">
+        <div class="app-header" style="margin-bottom:6px;">
+          <div class="app-title">My GLE 63 AMG Coupé <span class="badge">3D SHOWROOM</span></div>
+          <div style="font-size:11px;color:var(--text-muted);">Click & drag to orbit 360°</div>
+        </div>
+        <div class="gle-layout">
+          <div class="glass-card gle-stage" id="gleStage">
+            <div id="gle-3d-container"></div>
+            <div class="gle-stage-hud">
+              <span id="glePaintLabel">Paint: Obsidian Black</span>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span id="gleCamHint">Drag: turn · Right-drag: pan · Scroll: zoom</span>
+                <button class="gle-hud-btn" id="gleResetCam" type="button">Reset</button>
+              </div>
+            </div>
+          </div>
+          <div class="glass-card gle-controls">
+            <div>
+              <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.1em;">Exterior Paint</div>
+              <div class="paint-row" id="paintRow">
+                <div class="paint-swatch active" data-color="0x111318" data-rough="0.18" data-metal="0.88" data-name="Obsidian Black" style="background:#111318;"></div>
+                <div class="paint-swatch" data-color="0xf1f5f9" data-rough="0.22" data-metal="0.35" data-name="Polar White" style="background:#f1f5f9;"></div>
+                <div class="paint-swatch" data-color="0x525b68" data-rough="0.58" data-metal="0.55" data-name="Selenite Matte Gray" style="background:#525b68;"></div>
+                <div class="paint-swatch" data-color="0x9f1239" data-rough="0.2" data-metal="0.78" data-name="Patagonia Red" style="background:#9f1239;"></div>
+                <div class="paint-swatch" data-color="0x1d4ed8" data-rough="0.2" data-metal="0.82" data-name="Brilliant Blue" style="background:#1d4ed8;"></div>
+              </div>
+            </div>
+            <div class="toggle-grid">
+              <button class="veh-btn on" id="toggleHeadlights">Lights</button>
+              <button class="veh-btn on" id="toggleAmbient">Ambient</button>
+              <button class="veh-btn" id="toggleDoor">Doors</button>
+            </div>
+            <div class="telemetry-grid">
+              <div class="tel-box"><div class="tel-val">603</div><div class="tel-lbl">HP</div></div>
+              <div class="tel-box"><div class="tel-val">18.4</div><div class="tel-lbl">PSI BOOST</div></div>
+              <div class="tel-box"><div class="tel-val">36 / 38</div><div class="tel-lbl">TIRE PSI</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="app-view" id="app-tetris">
+        <div class="tetris-layout">
+          <div class="tetris-board-wrap">
+            <canvas id="tetris-canvas" width="130" height="260"></canvas>
+          </div>
+          <div class="glass-card tetris-side">
+            <div style="display:flex;justify-content:space-between;"><span style="font-size:14px;font-weight:700;">AMG Tetris</span><span style="font-size:10px;color:var(--text-muted);">10 × 20</span></div>
+            <div class="tetris-stats">
+              <div class="tetris-stat-box"><div class="tetris-stat-val" id="tetrisScore">0</div><div class="tetris-stat-lbl">Score</div></div>
+              <div class="tetris-stat-box"><div class="tetris-stat-val" id="tetrisLevel">1</div><div class="tetris-stat-lbl">Level</div></div>
+              <div class="tetris-stat-box"><div class="tetris-stat-val" id="tetrisLines">0</div><div class="tetris-stat-lbl">Lines</div></div>
+            </div>
+            <div class="tetris-next-row">
+              <span style="font-size:11px;color:var(--text-muted);font-weight:600;">NEXT</span>
+              <canvas id="tetris-next-canvas" width="64" height="40"></canvas>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+              <button class="primary-btn" id="tetrisStartBtn" style="padding:7px 8px;">Start</button>
+              <button class="veh-btn" id="tetrisPauseBtn" style="padding:7px 8px;">Pause</button>
+            </div>
+            <div class="tetris-pad">
+              <button class="veh-btn" onclick="tetrisMove(-1)">◀</button>
+              <button class="veh-btn" onclick="tetrisRotate()">⟳</button>
+              <button class="veh-btn" onclick="tetrisMove(1)">▶</button>
+              <button class="veh-btn" onclick="tetrisDrop()">▼</button>
+              <button class="veh-btn" style="grid-column:span 4;" onclick="tetrisHardDrop()">Hard Drop (Space)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="app-view" id="app-map">
+        <div class="map-grid">
+          <div class="map-canvas">
+            <svg width="100%" height="100%" viewBox="0 0 700 300" preserveAspectRatio="xMidYMid slice">
+              <rect width="700" height="300" fill="#0d1320"/>
+              <path d="M0 70 L700 110 M0 200 L700 165 M120 0 L190 300 M360 0 L310 300 M550 0 L610 300" stroke="#1e293b" stroke-width="10"/>
+              <path d="M180 280 L320 190 L380 120 L580 75" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round"/>
+              <circle cx="320" cy="190" r="10" fill="#38bdf8" stroke="#fff" stroke-width="3"/>
+            </svg>
+            <div class="nav-banner">
+              <div>
+                <div style="font-size:13px;font-weight:700;">In 0.4 mi · Turn right onto Lake Shore Dr</div>
+                <div style="font-size:11px;color:var(--text-muted);">Chicago, IL · Fast Route</div>
+              </div>
+            </div>
+          </div>
+          <div class="glass-card map-side">
+            <div>
+              <div style="font-size:11px;color:var(--text-muted);">DESTINATION</div>
+              <div style="font-size:16px;font-weight:700;margin-top:4px;">Downtown Loop</div>
+            </div>
+            <div style="padding:12px;border-radius:12px;background:rgba(0,0,0,0.35);">
+              <div style="font-size:24px;font-weight:800;">12 <span style="font-size:13px;color:var(--text-muted);">min</span></div>
+            </div>
+            <button class="primary-btn" onclick="showToast('Route guidance muted')">Mute Voice</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="app-view" id="app-radio">
+        <div class="app-header"><div class="app-title">Live Radio <span class="badge">FM / HD</span></div></div>
+        <div class="radio-layout">
+          <div class="glass-card radio-now">
+            <div>
+              <div style="font-size:11px;color:var(--accent);font-weight:700;">ON AIR</div>
+              <div style="font-size:34px;font-weight:800;" id="radioFreq">98.7 FM</div>
+              <div style="font-size:13px;color:var(--text-muted);" id="radioName">Lo-Fi Late Night</div>
+            </div>
+            <div class="eq-bars" id="eqBars"></div>
+            <button class="primary-btn" id="radioToggleBtn">Stop Tuner</button>
+          </div>
+          <div class="station-list" id="stationList"></div>
+        </div>
+      </div>
+
+      <div class="app-view" id="app-youtube">
+        <div class="app-header"><div class="app-title" style="color:#ff4e45;">YouTube <span class="badge">Car Edition</span></div></div>
+        <div class="search-bar">
+          <input type="text" class="search-input" placeholder="Search YouTube videos...">
+          <button class="primary-btn" onclick="showToast('Searching YouTube...')">Search</button>
+        </div>
+        <div class="media-grid">
+          <div class="media-card" onclick="showToast('Launching YouTube video...')"><div class="media-thumb" style="background:linear-gradient(135deg,#7f1d1d,#111827);">4K Night Drive</div><div style="font-size:12px;font-weight:600;">GLE 63 AMG Exhaust</div></div>
+          <div class="media-card" onclick="showToast('Launching YouTube video...')"><div class="media-thumb" style="background:linear-gradient(135deg,#1e3a8a,#0f172a);">LIVE</div><div style="font-size:12px;font-weight:600;">Lo-Fi Radio 24/7</div></div>
+          <div class="media-card" onclick="showToast('Launching YouTube video...')"><div class="media-thumb" style="background:linear-gradient(135deg,#312e81,#09090b);">MIX</div><div style="font-size:12px;font-weight:600;">Late Night R&B</div></div>
+          <div class="media-card" onclick="showToast('Launching YouTube video...')"><div class="media-thumb" style="background:linear-gradient(135deg,#064e3b,#09090b);">REVIEW</div><div style="font-size:12px;font-weight:600;">MBUX Tips</div></div>
+        </div>
+      </div>
+
+      <div class="app-view" id="app-streaming">
+        <div class="app-header"><div class="app-title" id="streamTitle">Netflix <span class="badge">External Hub</span></div></div>
+        <div class="media-grid" id="streamGrid"></div>
+      </div>
+
+      <div class="app-view" id="app-podcasts">
+        <div class="app-header"><div class="app-title">Podcasts <span class="badge">Up Next</span></div></div>
+        <div class="media-grid">
+          <div class="media-card" onclick="showToast('Playing episode...')"><div class="media-thumb" style="background:linear-gradient(135deg,#581c87,#111827);">EP 142</div><div style="font-size:12px;font-weight:600;">Luxury Cars</div></div>
+          <div class="media-card" onclick="showToast('Playing episode...')"><div class="media-thumb" style="background:linear-gradient(135deg,#0f766e,#09090b);">EP 88</div><div style="font-size:12px;font-weight:600;">Late Night Talks</div></div>
+          <div class="media-card" onclick="showToast('Playing episode...')"><div class="media-thumb" style="background:linear-gradient(135deg,#9a3412,#111827);">EP 310</div><div style="font-size:12px;font-weight:600;">Tech Briefing</div></div>
+          <div class="media-card" onclick="showToast('Playing episode...')"><div class="media-thumb" style="background:linear-gradient(135deg,#1d4ed8,#09090b);">EP 54</div><div style="font-size:12px;font-weight:600;">Audio Deep Dive</div></div>
+        </div>
+      </div>
+
+      <div class="app-view" id="app-browser">
+        <div class="app-header"><div class="app-title">Web Browser <span class="badge">HTTPS</span></div></div>
+        <div class="search-bar">
+          <input type="text" class="search-input" id="webInput" placeholder="Search the web or enter URL...">
+          <button class="primary-btn" onclick="showToast('Navigating to ' + (document.getElementById('webInput').value || 'home'))">Go</button>
+        </div>
+        <div class="media-grid">
+          <div class="media-card" onclick="showToast('Opening Google...')"><div class="media-thumb" style="background:#1e293b;">Google</div><div style="font-size:12px;">Search</div></div>
+          <div class="media-card" onclick="openApp('youtube')"><div class="media-thumb" style="background:#7f1d1d;">YouTube</div><div style="font-size:12px;">Videos</div></div>
+          <div class="media-card" onclick="showToast('Opening SoundCloud...')"><div class="media-thumb" style="background:#c2410c;">SoundCloud</div><div style="font-size:12px;">Audio</div></div>
+          <div class="media-card" onclick="showToast('Opening Weather...')"><div class="media-thumb" style="background:#0369a1;">Weather</div><div style="font-size:12px;">68°F</div></div>
+        </div>
+      </div>
+
+      <div class="app-view" id="app-photos">
+        <div class="app-header"><div class="app-title">Photos & Wallpapers <span class="badge">Tap to Apply</span></div></div>
+        <div class="photo-grid" id="photoGrid"></div>
+      </div>
+
+      <div class="app-view" id="app-settings">
+        <div class="app-header"><div class="app-title">Settings <span class="badge">MBUX — GLE 63 AMG Coupé</span></div></div>
+        <div class="settings-grid">
+          <div class="glass-card settings-card">
+            <div style="font-size:12px;font-weight:600;">Ambient Accent Color</div>
+            <div class="accent-swatches" id="settingsSwatches"></div>
+            <div style="font-size:12px;font-weight:600;margin-top:8px;">Display Brightness</div>
+            <input type="range" min="0" max="65" value="0" class="cc-slider" id="settingsBrightness">
+          </div>
+          <div class="glass-card settings-card">
+            <div style="font-size:12px;font-weight:600;">Bluetooth Devices (Simulated)</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+              <span>iPhone Duo</span>
+              <button class="veh-btn on" id="settingsBtToggle" onclick="toggleBluetooth()">Connected</button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+              <span>MacBook Neo</span>
+              <span style="font-size:11px;color:var(--text-muted);">Paired · Audio Ready</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="control-center" id="controlCenter">
+      <div style="font-size:12px;font-weight:700;color:var(--text-muted);">CONTROL CENTER</div>
+      <div class="cc-row"><span>Brightness</span><input type="range" min="0" max="65" value="0" class="cc-slider" id="ccBrightness"></div>
+      <div class="cc-row"><span>Volume</span><input type="range" min="0" max="100" value="72" class="cc-slider" id="ccVolume"></div>
+      <div class="accent-swatches" id="ccSwatches"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button class="veh-btn on" id="ccBtBtn" onclick="toggleBluetooth()">BT: ON</button>
+        <button class="veh-btn" onclick="sleepScreenFn()">Screen Off</button>
+      </div>
+    </div>
+
+    <div class="bottom-dock">
+      <div class="climate-group">
+        <button class="temp-btn" onclick="adjTemp('left', -1)">−</button>
+        <span id="tempLeft">70°F</span>
+        <button class="temp-btn" onclick="adjTemp('left', 1)">+</button>
+      </div>
+      <button class="home-pill-btn" onclick="goHome()"><span>HOME</span></button>
+      <div class="climate-group">
+        <button class="temp-btn" onclick="adjTemp('right', -1)">−</button>
+        <span id="tempRight">68°F</span>
+        <button class="temp-btn" onclick="adjTemp('right', 1)">+</button>
+        <div class="dock-vol-wrap">
+          <span>VOL</span>
+          <input type="range" min="0" max="100" value="72" class="dock-vol-slider" id="dockVolume">
+          <span id="dockVolVal" style="color:#fff;font-weight:600;min-width:26px;text-align:right;">72%</span>
+        </div>
+        <button class="cc-toggle-btn" id="ccToggleBtn">Controls</button>
+      </div>
+    </div>
+
+    <div class="dim-overlay"></div>
+    <div class="toast" id="toast">Ready</div>
+  </div>
+
+  <script>
+    const ACCENTS = [
+      { name: 'AMG Crimson', hex: '#E11D2E', soft: 'rgba(225,29,46,0.22)', glow: 'rgba(225,29,46,0.55)' },
+      { name: 'Ice Blue',    hex: '#38BDF8', soft: 'rgba(56,189,248,0.22)', glow: 'rgba(56,189,248,0.55)' },
+      { name: 'Emerald',     hex: '#10B981', soft: 'rgba(16,185,129,0.22)', glow: 'rgba(16,185,129,0.55)' },
+      { name: 'Amber',       hex: '#F59E0B', soft: 'rgba(245,158,11,0.22)', glow: 'rgba(245,158,11,0.55)' },
+      { name: 'Violet',      hex: '#8B5CF6', soft: 'rgba(139,92,246,0.22)', glow: 'rgba(139,92,246,0.55)' }
+    ];
+    const PAGE_1_APPS = [
+      { id: 'music', label: 'Music', bg: 'linear-gradient(135deg,#e11d2e,#7f1d1d)', icon: '<path fill="#fff" d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/>' },
+      { id: 'map', label: 'Navigation', bg: 'linear-gradient(135deg,#0284c7,#0f172a)', icon: '<path fill="#fff" d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/>' },
+      { id: 'radio', label: 'Radio', bg: 'linear-gradient(135deg,#f59e0b,#78350f)', icon: '<path fill="#fff" d="M3.24 6.15A2 2 0 0 0 2 8v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8H8.3l8.26-3.34L15.88 1 3.24 6.15z"/>' },
+      { id: 'bt', label: 'Bluetooth', bg: 'linear-gradient(135deg,#2563eb,#1e3a8a)', icon: '<path fill="#fff" d="M17.71 7.71L12 2h-1v7.59L6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 11 14.41V22h1l5.71-5.71-4.3-4.29 4.3-4.29z"/>' },
+      { id: 'youtube', label: 'YouTube', bg: 'linear-gradient(135deg,#ef4444,#991b1b)', icon: '<path fill="#fff" d="M10 15l5.19-3L10 9v6zm11.56-7.83C21.8 8 22 12 22 12s0 4-.44 4.83c-.25.9-.83 1.48-1.73 1.73C18 19 12 19 12 19s-6 0-7.83-.44c-.9-.25-1.48-.83-1.73-1.73C2 16 2 12 2 12s0-4 .44-4.83c.25-.9.83-1.48 1.73-1.73C6 5 12 5 12 5s6 0 7.83.44c.9.25 1.48.83 1.73 1.73z"/>' },
+      { id: 'settings', label: 'Settings', bg: 'linear-gradient(135deg,#475569,#1e293b)', icon: '<circle cx="12" cy="12" r="3.5" fill="#fff"/><path stroke="#fff" stroke-width="2" fill="none" d="M12 3v3m0 12v3M3 12h3m12 0h3"/>' }
+    ];
+    const PAGE_2_APPS = [
+      { id: 'netflix', label: 'Netflix', bg: 'linear-gradient(135deg,#09090b,#7f1d1d)', icon: '<text x="12" y="18" text-anchor="middle" fill="#e50914" font-size="16" font-weight="900">N</text>' },
+      { id: 'tubi', label: 'Tubi', bg: 'linear-gradient(135deg,#ea580c,#7c2d12)', icon: '<text x="12" y="16" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">tubi</text>' },
+      { id: 'moviebox', label: 'MovieBox Pro', bg: 'linear-gradient(135deg,#7c3aed,#1e1b4b)', icon: '<path fill="#fff" d="M4 6h16v12H4z"/><path fill="#7c3aed" d="M10 9l5 3-5 3z"/>' },
+      { id: 'podcasts', label: 'Podcasts', bg: 'linear-gradient(135deg,#a855f7,#581c87)', icon: '<path fill="#fff" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3z"/>' },
+      { id: 'browser', label: 'Browser', bg: 'linear-gradient(135deg,#0ea5e9,#0369a1)', icon: '<circle cx="12" cy="12" r="9" stroke="#fff" stroke-width="2" fill="none"/>' },
+      { id: 'photos', label: 'Photos', bg: 'linear-gradient(135deg,#ec4899,#9d174d)', icon: '<path fill="#fff" d="M21 19V5H3v14h18z"/>' },
+      { id: 'tetris', label: 'Tetris', bg: 'linear-gradient(135deg,#10b981,#065f46)', icon: '<path fill="#fff" d="M4 4h5v5H4zm5 5h5v5H9zm5-5h5v5h-5zm-5 5h5v5H9z"/>' },
+      { id: 'gle', label: 'My GLE 63', bg: 'linear-gradient(135deg,#1e293b,#090a0f)', icon: '<path fill="#fff" d="M5 11l2-4h10l2 4h1v6h-2v-1H6v1H4v-6h1z"/>' }
+    ];
+    const TRACKS = [
+      { title: 'Midnight Autobahn', artist: 'Nocturne Drive · GLE Sessions', duration: 240, art: 'linear-gradient(135deg,#e11d2e,#111827)', badge: 'AMG DRIVE' },
+      { title: 'Velvet Skyline', artist: 'Luna Echo · Late Night Vol. 4', duration: 214, art: 'linear-gradient(135deg,#0284c7,#1e1b4b)', badge: 'NIGHT MIX' },
+      { title: 'Chrome & Shadows', artist: 'Aether Bass · Coupe Club', duration: 198, art: 'linear-gradient(135deg,#7c3aed,#09090b)', badge: 'BITURBO' }
+    ];
+    const WALLPAPERS = [
+      { name: 'AMG Carbon', bg: 'radial-gradient(circle at 20% 25%, rgba(225,29,46,0.2), transparent 48%), linear-gradient(135deg,#07080c,#0d1017 50%,#06070a)' },
+      { name: 'Ice Aurora', bg: 'radial-gradient(circle at 25% 20%, rgba(56,189,248,0.24), transparent 50%), linear-gradient(135deg,#050a14,#0b1726)' },
+      { name: 'Emerald Night', bg: 'radial-gradient(circle at 75% 25%, rgba(16,185,129,0.22), transparent 50%), linear-gradient(135deg,#050f0d,#0b1d19)' },
+      { name: 'Crimson Glow', bg: 'radial-gradient(circle at 50% 80%, rgba(225,29,46,0.34), transparent 55%), linear-gradient(135deg,#120406,#070709)' },
+      { name: 'Violet Haze', bg: 'radial-gradient(circle at 30% 70%, rgba(139,92,246,0.28), transparent 55%), linear-gradient(135deg,#0c0714,#07070a)' },
+      { name: 'Obsidian Pure', bg: 'linear-gradient(135deg,#050608,#0a0c10)' }
+    ];
+    const STATIONS = [
+      { freq: '98.7 FM', name: 'Lo-Fi Late Night' }, { freq: '103.5 FM', name: 'R&B / Neo-Soul' },
+      { freq: '92.3 FM', name: 'Hip-Hop Hits' }, { freq: '107.9 FM', name: 'Smooth Jazz' },
+      { freq: '89.1 FM', name: 'News & Talk' }, { freq: '101.1 FM', name: 'AMG Drive Mix' }
+    ];
+
+    let btConnected = true, currentPage = 0, dragStartX = 0, dragDeltaX = 0, isDraggingPager = false, dragMoved = false;
+    let currentTrack = 0, isPlaying = false, elapsed = 0, musicTimer = null, radioOn = true, tempL = 70, tempR = 68, masterVolume = 72;
+    const onEl = (id, evt, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(evt, fn); };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.add('show');
+      clearTimeout(window._toastT); window._toastT = setTimeout(() => t.classList.remove('show'), 2100);
+    }
+    function setVolume(val, notify = false) {
+      masterVolume = Math.max(0, Math.min(100, Number(val) || 0));
+      document.getElementById('dockVolume').value = masterVolume;
+      document.getElementById('ccVolume').value = masterVolume;
+      document.getElementById('dockVolVal').textContent = masterVolume + '%';
+      if (notify) showToast('Volume: ' + masterVolume + '%');
+    }
+    function toggleBluetooth() {
+      btConnected = !btConnected;
+      document.getElementById('statusBtDot').classList.toggle('on', btConnected);
+      document.getElementById('statusBtLabel').textContent = btConnected ? 'BT: iPhone Duo' : 'BT: Off';
+      const cc = document.getElementById('ccBtBtn'); cc.textContent = btConnected ? 'BT: ON' : 'BT: OFF'; cc.classList.toggle('on', btConnected);
+      const sb = document.getElementById('settingsBtToggle'); sb.textContent = btConnected ? 'Connected' : 'Disconnected'; sb.classList.toggle('on', btConnected);
+      showToast(btConnected ? 'Bluetooth connected: iPhone Duo' : 'Bluetooth disconnected');
+    }
+    function setPage(i) {
+      currentPage = Math.max(0, Math.min(1, i));
+      document.getElementById('pagerTrack').style.transform = `translateX(-${currentPage * 50}%)`;
+      document.querySelectorAll('.pager-dot').forEach((d, idx) => d.classList.toggle('active', idx === currentPage));
+    }
+    function adjTemp(side, d) {
+      if (side === 'left') { tempL = Math.max(60, Math.min(82, tempL + d)); document.getElementById('tempLeft').textContent = tempL + '°F'; }
+      else { tempR = Math.max(60, Math.min(82, tempR + d)); document.getElementById('tempRight').textContent = tempR + '°F'; }
+    }
+    function setBrightness(v) {
+      const c = Math.max(0, Math.min(65, Number(v) || 0));
+      document.documentElement.style.setProperty('--screen-dim', (c / 100).toFixed(2));
+      document.getElementById('ccBrightness').value = c; document.getElementById('settingsBrightness').value = c;
+    }
+    function goHome() {
+      document.querySelectorAll('.app-view').forEach(v => v.classList.remove('active'));
+      document.getElementById('homeView').classList.remove('hidden');
+      document.getElementById('controlCenter').classList.remove('open');
+    }
+    function openApp(id) {
+      document.getElementById('controlCenter').classList.remove('open');
+      document.getElementById('homeView').classList.add('hidden');
+      document.querySelectorAll('.app-view').forEach(v => v.classList.remove('active'));
+      if (['netflix', 'tubi', 'moviebox'].includes(id)) {
+        const titles = { netflix: 'Netflix', tubi: 'Tubi', moviebox: 'MovieBox Pro' };
+        document.getElementById('streamTitle').innerHTML = `${titles[id]} <span class="badge">External Hub</span>`;
+        document.getElementById('streamGrid').innerHTML = ['Continue Watching', 'Trending', 'Top Rated', 'Night Drive'].map(s => `<div class="media-card" onclick="showToast('Opening ${titles[id]}...')"><div class="media-thumb" style="background:linear-gradient(135deg,#334155,#09090b)">${s}</div><div style="font-size:12px;font-weight:600;">${titles[id]}</div></div>`).join('');
+        document.getElementById('app-streaming').classList.add('active');
+        return;
+      }
+      const target = document.getElementById('app-' + id);
+      if (target) target.classList.add('active');
+      if (id === 'gle') { initGle3D(); setTimeout(resizeGle3D, 30); }
+      if (id === 'tetris') { drawTetris(); drawNextPiece(); }
+    }
+    function sleepScreenFn() {
+      document.getElementById('controlCenter').classList.remove('open');
+      document.getElementById('sleepScreen').classList.remove('hidden');
+    }
+
+    onEl('sleepScreen', 'click', () => {
+      document.getElementById('sleepScreen').classList.add('hidden');
+      const b = document.getElementById('bootScreen'); b.classList.add('active');
+      setTimeout(() => b.classList.remove('active'), 1650);
+    });
+    onEl('ccToggleBtn', 'click', () => document.getElementById('controlCenter').classList.toggle('open'));
+    onEl('ccBrightness', 'input', e => setBrightness(e.target.value));
+    onEl('settingsBrightness', 'input', e => setBrightness(e.target.value));
+    onEl('ccVolume', 'input', e => setVolume(e.target.value, true));
+    onEl('dockVolume', 'input', e => setVolume(e.target.value, true));
+
+    const pagerViewport = document.getElementById('pagerViewport');
+    const startDrag = x => { isDraggingPager = true; dragMoved = false; dragStartX = x; dragDeltaX = 0; document.getElementById('pagerTrack').style.transition = 'none'; };
+    const moveDrag = x => {
+      if (!isDraggingPager) return;
+      dragDeltaX = x - dragStartX;
+      if (Math.abs(dragDeltaX) > 8) dragMoved = true;
+      document.getElementById('pagerTrack').style.transform = `translateX(${-(currentPage * 50) + (dragDeltaX / (pagerViewport.clientWidth || 1)) * 50}%)`;
+    };
+    const endDrag = () => {
+      if (!isDraggingPager) return; isDraggingPager = false;
+      document.getElementById('pagerTrack').style.transition = 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1)';
+      if (dragDeltaX < -70 && currentPage === 0) setPage(1);
+      else if (dragDeltaX > 70 && currentPage === 1) setPage(0);
+      else setPage(currentPage);
+      setTimeout(() => { dragMoved = false; }, 40);
+    };
+    pagerViewport.addEventListener('mousedown', e => startDrag(e.clientX));
+    window.addEventListener('mousemove', e => moveDrag(e.clientX));
+    window.addEventListener('mouseup', endDrag);
+    pagerViewport.addEventListener('touchstart', e => startDrag(e.touches[0].clientX), { passive: true });
+    pagerViewport.addEventListener('touchmove', e => moveDrag(e.touches[0].clientX), { passive: true });
+    pagerViewport.addEventListener('touchend', endDrag);
+
+    function renderGrid(id, apps) {
+      const el = document.getElementById(id);
+      el.innerHTML = apps.map(a => `<div class="app-tile" data-app="${a.id}"><div class="app-icon" style="background:${a.bg}"><svg viewBox="0 0 24 24">${a.icon}</svg></div><div class="app-label">${a.label}</div></div>`).join('');
+      el.querySelectorAll('.app-tile').forEach(t => t.addEventListener('click', () => {
+        if (dragMoved) return;
+        if (t.dataset.app === 'bt') toggleBluetooth(); else openApp(t.dataset.app);
+      }));
+    }
+    function renderSwatches() {
+      ['ccSwatches', 'settingsSwatches'].forEach(id => {
+        const el = document.getElementById(id);
+        el.innerHTML = ACCENTS.map((a, i) => `<div class="swatch ${i === 0 ? 'active' : ''}" data-idx="${i}" style="background:${a.hex}"></div>`).join('');
+        el.querySelectorAll('.swatch').forEach(s => s.addEventListener('click', () => {
+          const a = ACCENTS[s.dataset.idx];
+          document.documentElement.style.setProperty('--accent', a.hex);
+          document.documentElement.style.setProperty('--accent-soft', a.soft);
+          document.documentElement.style.setProperty('--accent-glow', a.glow);
+          document.querySelectorAll('.swatch').forEach(x => x.classList.toggle('active', x.dataset.idx == s.dataset.idx));
+        }));
+      });
+    }
+
+    function formatTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${r < 10 ? '0' : ''}${r}`; }
+    function loadTrack(idx) {
+      currentTrack = ((idx % TRACKS.length) + TRACKS.length) % TRACKS.length;
+      const tr = TRACKS[currentTrack]; elapsed = 0;
+      document.getElementById('musicTitle').textContent = tr.title;
+      document.getElementById('musicArtist').textContent = tr.artist;
+      document.getElementById('musicBadge').textContent = tr.badge;
+      document.getElementById('albumArt').style.background = tr.art;
+      document.getElementById('musicBackdrop').style.background = tr.art;
+      document.getElementById('musicScrubber').max = tr.duration;
+      document.getElementById('musicScrubber').value = 0;
+      document.getElementById('timeTotal').textContent = formatTime(tr.duration);
+      document.getElementById('timeElapsed').textContent = '0:00';
+    }
+    onEl('btnPlayPause', 'click', () => {
+      isPlaying = !isPlaying; clearInterval(musicTimer);
+      document.getElementById('playIcon').innerHTML = isPlaying ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>' : '<path d="M8 5v14l11-7z"/>';
+      if (isPlaying) musicTimer = setInterval(() => {
+        elapsed++; if (elapsed >= TRACKS[currentTrack].duration) loadTrack(currentTrack + 1);
+        document.getElementById('musicScrubber').value = elapsed;
+        document.getElementById('timeElapsed').textContent = formatTime(elapsed);
+      }, 1000);
+    });
+    onEl('btnPrev', 'click', () => loadTrack(currentTrack - 1));
+    onEl('btnNext', 'click', () => loadTrack(currentTrack + 1));
+    onEl('btnShuffle', 'click', e => e.currentTarget.classList.toggle('active-toggle'));
+    onEl('btnRepeat', 'click', e => e.currentTarget.classList.toggle('active-toggle'));
+    onEl('musicScrubber', 'input', e => { elapsed = Number(e.target.value); document.getElementById('timeElapsed').textContent = formatTime(elapsed); });
+
+    const eqBars = document.getElementById('eqBars');
+    eqBars.innerHTML = Array.from({ length: 12 }, () => '<div class="eq-bar"></div>').join('');
+    setInterval(() => eqBars.querySelectorAll('.eq-bar').forEach(b => b.style.height = radioOn ? (18 + Math.random() * 82) + '%' : '12%'), 210);
+    document.getElementById('stationList').innerHTML = STATIONS.map((s, i) => `<button class="station-btn ${i === 0 ? 'active' : ''}" data-i="${i}"><div class="station-freq">${s.freq}</div><div class="station-name">${s.name}</div></button>`).join('');
+    document.querySelectorAll('.station-btn').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.station-btn').forEach(b => b.classList.remove('active')); btn.classList.add('active');
+      const st = STATIONS[btn.dataset.i]; document.getElementById('radioFreq').textContent = st.freq; document.getElementById('radioName').textContent = st.name; radioOn = true;
+    }));
+    onEl('radioToggleBtn', 'click', e => { radioOn = !radioOn; e.target.textContent = radioOn ? 'Stop Tuner' : 'Start Tuner'; });
+
+    document.getElementById('photoGrid').innerHTML = WALLPAPERS.map((w, i) => `<div class="photo-card ${i === 0 ? 'active' : ''}" data-i="${i}" style="background:${w.bg}"><span>${w.name}</span></div>`).join('');
+    document.querySelectorAll('.photo-card').forEach(c => c.addEventListener('click', () => {
+      document.querySelectorAll('.photo-card').forEach(x => x.classList.remove('active')); c.classList.add('active');
+      document.documentElement.style.setProperty('--wallpaper', WALLPAPERS[c.dataset.i].bg);
+    }));
+
+    // Three.js Built-in 3D GLE 63 AMG Coupé Showroom
+    let gleScene, gleCamera, gleRenderer, gleGroup, gleBodyMat, gleHeadlightMats = [], gleTailMat, gleAmbientLight, gleAmbientRing, gleDoorL, gleDoorR;
+    let gleInitialized = false, gleRotY = -0.62, gleRotX = 0.14, gleTargetRotY = -0.62, gleTargetRotX = 0.14, gleDragging = false, glePanning = false, gleLastX = 0, gleLastY = 0, gleDoorsOpen = false;
+    let gleZoom = 6.2, gleTargetZoom = 6.2, glePanX = 0, glePanY = 0.55, gleTargetPanX = 0, gleTargetPanY = 0.55, glePinchDist = 0, gleAutoSpin = true;
+    function initGle3D() {
+      if (gleInitialized || typeof THREE === 'undefined') return;
+      const c = document.getElementById('gle-3d-container');
+      const w = c.clientWidth || 560, h = c.clientHeight || 260;
+      gleInitialized = true;
+      gleScene = new THREE.Scene();
+      gleCamera = new THREE.PerspectiveCamera(32, w / h, 0.1, 100);
+      gleCamera.position.set(0, 1.55, gleZoom); gleCamera.lookAt(glePanX, glePanY, 0);
+      gleRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      gleRenderer.setSize(w, h); gleRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      c.innerHTML = ''; c.appendChild(gleRenderer.domElement);
+      gleScene.add(new THREE.HemisphereLight(0xe2e8f0, 0x0f172a, 0.95));
+      const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(5, 8, 6); gleScene.add(key);
+      gleAmbientLight = new THREE.PointLight(0xe11d2e, 2.4, 9); gleAmbientLight.position.set(0, 0.25, 0); gleScene.add(gleAmbientLight);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(6.5, 64), new THREE.MeshStandardMaterial({ color: 0x07090e, roughness: 0.18, metalness: 0.85 }));
+      floor.rotation.x = -Math.PI / 2; gleScene.add(floor);
+      gleAmbientRing = new THREE.Mesh(new THREE.RingGeometry(2.72, 2.8, 64), new THREE.MeshBasicMaterial({ color: 0xe11d2e, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
+      gleAmbientRing.rotation.x = -Math.PI / 2; gleAmbientRing.position.y = 0.01; gleScene.add(gleAmbientRing);
+
+      gleGroup = new THREE.Group(); gleScene.add(gleGroup);
+
+      gleBodyMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.18, metalness: 0.88 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x0a0b0e, roughness: 0.45, metalness: 0.6 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x05080f, roughness: 0.06, metalness: 0.92, transparent: true, opacity: 0.86 });
+      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.15, metalness: 0.95 });
+
+      const profile = new THREE.Shape();
+      profile.moveTo(-2.15, 0.34); profile.lineTo(-2.18, 0.72); profile.lineTo(-1.92, 0.92); profile.lineTo(-1.12, 1.02);
+      profile.lineTo(-0.36, 1.44); profile.lineTo(0.45, 1.46); profile.lineTo(1.52, 1.06); profile.lineTo(2.08, 0.96);
+      profile.lineTo(2.14, 0.68); profile.lineTo(2.08, 0.34); profile.closePath();
+      const bodyGeo = new THREE.ExtrudeGeometry(profile, { depth: 1.56, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.08, bevelSegments: 4 });
+      bodyGeo.translate(0, 0, -0.78); gleGroup.add(new THREE.Mesh(bodyGeo, gleBodyMat));
+
+      const glassShape = new THREE.Shape();
+      glassShape.moveTo(-0.98, 1.02); glassShape.lineTo(-0.32, 1.38); glassShape.lineTo(0.42, 1.40); glassShape.lineTo(1.38, 1.06); glassShape.closePath();
+      const glassGeo = new THREE.ExtrudeGeometry(glassShape, { depth: 1.62, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.02, bevelSegments: 2 });
+      glassGeo.translate(0, 0, -0.81); gleGroup.add(new THREE.Mesh(glassGeo, glassMat));
+
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 1.02), trimMat); grille.position.set(-2.22, 0.62, 0); gleGroup.add(grille);
+      for (let i = -5; i <= 5; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.024), chromeMat); s.position.set(-2.26, 0.62, i * 0.082); gleGroup.add(s); }
+
+      gleHeadlightMats = [new THREE.MeshBasicMaterial({ color: 0xf0f9ff }), new THREE.MeshBasicMaterial({ color: 0xf0f9ff })];
+      [-0.64, 0.64].forEach((z, idx) => { const hl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.36), gleHeadlightMats[idx]); hl.position.set(-2.14, 0.78, z); gleGroup.add(hl); });
+      gleTailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      [-0.58, 0.58].forEach(z => { const tl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.44), gleTailMat); tl.position.set(2.16, 0.84, z); gleGroup.add(tl); });
+
+      gleDoorL = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.48, 0.05), gleBodyMat); gleDoorL.position.set(-0.15, 0.72, 0.88);
+      gleDoorR = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.48, 0.05), gleBodyMat); gleDoorR.position.set(-0.15, 0.72, -0.88);
+      gleGroup.add(gleDoorL, gleDoorR);
+
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.78 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.2, metalness: 0.92 });
+      const calMat = new THREE.MeshStandardMaterial({ color: 0xe11d2e, roughness: 0.35 });
+      [[-1.32, 0.38, 0.86], [-1.32, 0.38, -0.86], [1.32, 0.38, 0.86], [1.32, 0.38, -0.86]].forEach(([x, y, z]) => {
+        const wg = new THREE.Group(); wg.position.set(x, y, z);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.24, 24), tireMat); tire.rotation.x = Math.PI / 2; wg.add(tire);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.25, 20), rimMat); rim.rotation.x = Math.PI / 2; wg.add(rim);
+        const cal = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.12), calMat); cal.position.set(x < 0 ? 0.14 : -0.14, 0.05, 0); wg.add(cal);
+        gleGroup.add(wg);
+      });
+
+      const stage = document.getElementById('gleStage');
+      stage.addEventListener('contextmenu', e => e.preventDefault());
+      stage.addEventListener('mousedown', e => {
+        gleAutoSpin = false;
+        if (e.button === 2 || e.shiftKey) { glePanning = true; gleDragging = false; }
+        else { gleDragging = true; glePanning = false; }
+        gleLastX = e.clientX; gleLastY = e.clientY;
+      });
+      window.addEventListener('mousemove', e => {
+        const dx = e.clientX - gleLastX, dy = e.clientY - gleLastY;
+        gleLastX = e.clientX; gleLastY = e.clientY;
+        if (gleDragging) {
+          gleTargetRotY += dx * 0.013;
+          gleTargetRotX = Math.max(-0.45, Math.min(1.05, gleTargetRotX + dy * 0.008));
+        } else if (glePanning) {
+          gleTargetPanX = Math.max(-2.2, Math.min(2.2, gleTargetPanX - dx * 0.006));
+          gleTargetPanY = Math.max(-0.2, Math.min(2.2, gleTargetPanY + dy * 0.006));
+        }
+      });
+      window.addEventListener('mouseup', () => { gleDragging = false; glePanning = false; });
+      stage.addEventListener('wheel', e => {
+        e.preventDefault();
+        gleTargetZoom = Math.max(2.3, Math.min(13.5, gleTargetZoom + e.deltaY * 0.0045));
+      }, { passive: false });
+      stage.addEventListener('touchstart', e => {
+        gleAutoSpin = false;
+        if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          glePinchDist = Math.hypot(dx, dy);
+          gleDragging = false; glePanning = false;
+        } else if (e.touches.length === 1) {
+          gleDragging = true; glePanning = false;
+          gleLastX = e.touches[0].clientX; gleLastY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+      stage.addEventListener('touchmove', e => {
+        if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          if (glePinchDist > 0) {
+            gleTargetZoom = Math.max(2.3, Math.min(13.5, gleTargetZoom - (dist - glePinchDist) * 0.015));
+          }
+          glePinchDist = dist;
+        } else if (e.touches.length === 1 && gleDragging) {
+          const dx = e.touches[0].clientX - gleLastX, dy = e.touches[0].clientY - gleLastY;
+          gleLastX = e.touches[0].clientX; gleLastY = e.touches[0].clientY;
+          gleTargetRotY += dx * 0.013;
+          gleTargetRotX = Math.max(-0.45, Math.min(1.05, gleTargetRotX + dy * 0.008));
+        }
+      }, { passive: true });
+      stage.addEventListener('touchend', () => { gleDragging = false; glePanning = false; glePinchDist = 0; });
+      onEl('gleResetCam', 'click', () => {
+        gleTargetRotY = -0.62; gleTargetRotX = 0.14;
+        gleTargetZoom = 6.2; gleTargetPanX = 0; gleTargetPanY = 0.55;
+        gleAutoSpin = true;
+        showToast('Camera reset');
+      });
+      window.addEventListener('resize', resizeGle3D);
+      animateGle3D();
+    }
+    function resizeGle3D() {
+      if (!gleRenderer) return;
+      const c = document.getElementById('gle-3d-container'); if (!c || !c.clientWidth) return;
+      gleCamera.aspect = c.clientWidth / c.clientHeight; gleCamera.updateProjectionMatrix(); gleRenderer.setSize(c.clientWidth, c.clientHeight);
+    }
+    function animateGle3D() {
+      requestAnimationFrame(animateGle3D); if (!gleGroup || !gleRenderer) return;
+      if (!gleDragging && !glePanning && gleAutoSpin) gleTargetRotY += 0.003;
+      gleRotY += (gleTargetRotY - gleRotY) * 0.12; gleRotX += (gleTargetRotX - gleRotX) * 0.12;
+      gleZoom += (gleTargetZoom - gleZoom) * 0.12;
+      glePanX += (gleTargetPanX - glePanX) * 0.12; glePanY += (gleTargetPanY - glePanY) * 0.12;
+      gleGroup.rotation.y = gleRotY; gleGroup.rotation.x = gleRotX;
+      gleCamera.position.set(glePanX * 0.35, 1.0 + gleZoom * 0.14 + (glePanY - 0.55), gleZoom);
+      gleCamera.lookAt(glePanX, glePanY, 0);
+      const da = gleDoorsOpen ? 0.42 : 0;
+      gleDoorL.rotation.y += (-da - gleDoorL.rotation.y) * 0.12; gleDoorR.rotation.y += (da - gleDoorR.rotation.y) * 0.12;
+      gleRenderer.render(gleScene, gleCamera);
+    }
+    document.querySelectorAll('.paint-swatch').forEach(sw => sw.addEventListener('click', () => {
+      document.querySelectorAll('.paint-swatch').forEach(s => s.classList.remove('active')); sw.classList.add('active');
+      if (gleBodyMat) { gleBodyMat.color.setHex(Number(sw.dataset.color)); gleBodyMat.roughness = Number(sw.dataset.rough); gleBodyMat.metalness = Number(sw.dataset.metal); }
+      document.getElementById('glePaintLabel').textContent = 'Paint: ' + sw.dataset.name;
+    }));
+    onEl('toggleHeadlights', 'click', e => { e.target.classList.toggle('on'); const on = e.target.classList.contains('on'); gleHeadlightMats.forEach(m => m.color.setHex(on ? 0xf0f9ff : 0x1e293b)); gleTailMat.color.setHex(on ? 0xef4444 : 0x3b0a0a); });
+    onEl('toggleAmbient', 'click', e => { e.target.classList.toggle('on'); const on = e.target.classList.contains('on'); gleAmbientLight.intensity = on ? 2.4 : 0; gleAmbientRing.visible = on; });
+    onEl('toggleDoor', 'click', e => { e.target.classList.toggle('on'); gleDoorsOpen = e.target.classList.contains('on'); });
+
+    // Tetris 10x20
+    const tCanvas = document.getElementById('tetris-canvas'), tCtx = tCanvas.getContext('2d');
+    const tnCanvas = document.getElementById('tetris-next-canvas'), tnCtx = tnCanvas.getContext('2d');
+    const COLS = 10, ROWS = 20, BLOCK = 13;
+    let board, piece, nextPieceObj, tInterval, tScore = 0, tLines = 0, tLevel = 1, tPaused = false;
+    const SHAPES = [[[1,1,1,1]],[[1,1],[1,1]],[[0,1,0],[1,1,1]],[[1,0,0],[1,1,1]],[[0,0,1],[1,1,1]],[[0,1,1],[1,1,0]],[[1,1,0],[0,1,1]]];
+    const COLORS = ['#38bdf8','#f59e0b','#a855f7','#3b82f6','#fb923c','#10b981','#e11d2e'];
+    const randomPiece = () => { const i = Math.floor(Math.random() * SHAPES.length); return { m: SHAPES[i], c: COLORS[i], x: Math.floor((COLS - SHAPES[i][0].length) / 2), y: 0 }; };
+    function drawNextPiece() {
+      tnCtx.fillStyle = '#05070b'; tnCtx.fillRect(0, 0, tnCanvas.width, tnCanvas.height); if (!nextPieceObj) return;
+      nextPieceObj.m.forEach((r, y) => r.forEach((v, x) => { if (v) { tnCtx.fillStyle = nextPieceObj.c; tnCtx.fillRect(12 + x * 10, 8 + y * 10, 9, 9); } }));
+    }
+    function drawTetris() {
+      tCtx.fillStyle = '#05070b'; tCtx.fillRect(0, 0, tCanvas.width, tCanvas.height);
+      board.forEach((r, y) => r.forEach((v, x) => { if (v) { tCtx.fillStyle = v; tCtx.fillRect(x * BLOCK, y * BLOCK, BLOCK - 1, BLOCK - 1); } }));
+      if (piece) piece.m.forEach((r, y) => r.forEach((v, x) => { if (v) { tCtx.fillStyle = piece.c; tCtx.fillRect((piece.x + x) * BLOCK, (piece.y + y) * BLOCK, BLOCK - 1, BLOCK - 1); } }));
+    }
+    const collide = (nx, ny, nm = piece.m) => nm.some((r, y) => r.some((v, x) => v && (nx + x < 0 || nx + x >= COLS || ny + y >= ROWS || (board[ny + y] && board[ny + y][nx + x]))));
+    function mergePiece() {
+      piece.m.forEach((r, y) => r.forEach((v, x) => { if (v && board[piece.y + y]) board[piece.y + y][piece.x + x] = piece.c; }));
+      let c = 0;
+      for (let y = ROWS - 1; y >= 0; y--) if (board[y].every(Boolean)) { board.splice(y, 1); board.unshift(Array(COLS).fill(0)); c++; y++; }
+      if (c) { tLines += c; tScore += c * 100 * tLevel; tLevel = 1 + Math.floor(tLines / 5); document.getElementById('tetrisScore').textContent = tScore; document.getElementById('tetrisLines').textContent = tLines; document.getElementById('tetrisLevel').textContent = tLevel; }
+      piece = nextPieceObj || randomPiece(); nextPieceObj = randomPiece(); drawNextPiece();
+      if (collide(piece.x, piece.y)) { clearInterval(tInterval); showToast('Game Over · ' + tScore); }
+    }
+    function tetrisDrop() { if (!piece || tPaused) return; if (!collide(piece.x, piece.y + 1)) piece.y++; else mergePiece(); drawTetris(); }
+    function tetrisHardDrop() { if (!piece || tPaused) return; while (!collide(piece.x, piece.y + 1)) piece.y++; mergePiece(); drawTetris(); }
+    function tetrisMove(d) { if (piece && !tPaused && !collide(piece.x + d, piece.y)) piece.x += d; drawTetris(); }
+    function tetrisRotate() { if (!piece || tPaused) return; const rot = piece.m[0].map((_, i) => piece.m.map(r => r[i]).reverse()); if (!collide(piece.x, piece.y, rot)) piece.m = rot; drawTetris(); }
+    onEl('tetrisStartBtn', 'click', () => {
+      clearInterval(tInterval); board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
+      piece = randomPiece(); nextPieceObj = randomPiece(); tScore = tLines = 0; tLevel = 1; tPaused = false;
+      document.getElementById('tetrisScore').textContent = '0'; document.getElementById('tetrisLines').textContent = '0'; document.getElementById('tetrisLevel').textContent = '1';
+      drawNextPiece(); drawTetris(); tInterval = setInterval(tetrisDrop, 520);
+    });
+    onEl('tetrisPauseBtn', 'click', e => { tPaused = !tPaused; e.target.textContent = tPaused ? 'Resume' : 'Pause'; });
+    window.addEventListener('keydown', e => {
+      if (!document.getElementById('app-tetris').classList.contains('active')) return;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); tetrisMove(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); tetrisMove(1); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); tetrisDrop(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); tetrisRotate(); }
+      else if (e.key === ' ') { e.preventDefault(); tetrisHardDrop(); }
+    });
+
+    setInterval(() => { document.getElementById('liveClock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }, 1000);
+    document.getElementById('liveClock').textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    renderGrid('page1', PAGE_1_APPS); renderGrid('page2', PAGE_2_APPS); renderSwatches();
+    setPage(0); setVolume(72, false); loadTrack(0);
+    board = Array.from({ length: ROWS }, () => Array(COLS).fill(0)); nextPieceObj = randomPiece(); drawNextPiece(); drawTetris();
+  </script>
+</body>
+</html>
